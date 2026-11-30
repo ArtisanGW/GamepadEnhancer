@@ -9,7 +9,7 @@
 #@non-debug@
 # ## SavedVariables: GamepadEnhancerDB
 #@end-non-debug@
-## Category: Gamepad
+## Category: Unreleased Gamepad
 ## IconTexture: Interface\AddOns\GamepadEnhancer\Code\Media\icon-64.png
 
 Code/SavedSettings.lua
