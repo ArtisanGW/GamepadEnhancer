@@ -172,6 +172,7 @@ function Debug.Start()
         if (done() and not InCombatLockdown()) or GetTime() > deadline then
             running:SetScript("OnUpdate", nil)
             running:UnregisterAllEvents()
+            running = nil
             timer:SetText("")
             settings.hideOutOfCombat, settings.fadedOpacity, settings.inRangeOpacity, settings.shoulderOpacity = savedOn, savedOpacity, savedInRange, savedShoulder
             Enhancer.OutOfCombatFade.Apply()
@@ -240,6 +241,7 @@ function Debug.RecordTriggers()
         timer:SetText(string.format("GPE recording (%d s): press LT and RT, in and out of combat", left))
         if left <= 0 then
             running:SetScript("OnUpdate", nil)
+            running = nil
             timer:SetText("")
             showReloadBox("Gamepad Enhancer recording done.\n\nReload to save it.")
         end

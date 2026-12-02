@@ -332,5 +332,38 @@ test("the settings page: each setting, its control, saved under its key; changes
     _G.Settings, _G.CreateSettingsButtonInitializer, _G.ArtisanSettingsGroups = nil, nil, nil
 end)
 
+test("/gpen debug lt: once its recording ends, another can start (development builds)", function()
+    local addon = boot(nil)
+    fire("ADDON_LOADED", "GamepadEnhancer"); fire("PLAYER_ENTERING_WORLD")
+    local time, printed = 0, {}
+    _G.GetTime = function() return time end
+    _G.print = function(text) printed[#printed + 1] = text end
+    -- What the recording and its Reload box use beyond the fake frames.
+    local function noOp() end
+    local function fullFrame(frame)
+        for _, method in ipairs({ "SetPoint", "SetText", "SetFrameStrata", "SetSize", "EnableMouse", "SetAllPoints",
+            "SetWidth", "SetAttribute", "RegisterForClicks", "UnregisterAllEvents" }) do frame[method] = frame[method] or noOp end
+        function frame:CreateFontString() return fullFrame({}) end
+        function frame:GetEffectiveAlpha() return self.alpha or 1 end
+        function frame:GetName() return nil end
+        function frame:GetObjectType() return "Frame" end
+        function frame:IsShown() return true end
+        return frame
+    end
+    _G.UIParent = fullFrame(newFrame(nil))
+    _G.CreateFrame = function() local frame = fullFrame(newFrame(nil)); game.frames[#game.frames + 1] = frame; return frame end
+    fullFrame(game.root); fullFrame(game.pageUnit); fullFrame(game.bar)
+    assert(loadfile("Code/Debug.lua"))("GamepadEnhancer", addon)
+    local framesBefore = #game.frames
+    addon.Debug.Command("lt")
+    local recorder = game.frames[framesBefore + 1]
+    time = 61
+    recorder.scripts.OnUpdate(recorder, 1)
+    expectEqual(recorder.scripts.OnUpdate, nil, "the recording ended")
+    addon.Debug.Command("lt")
+    _G.print, _G.UIParent, _G.GetTime = print, nil, nil
+    expectEqual(#printed, 0, "no \"already running\": " .. tostring(printed[1]))
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end
