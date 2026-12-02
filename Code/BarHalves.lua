@@ -20,7 +20,11 @@ function BarHalves.Side(button)
         local half = button:GetParent()
         local bar = half and half:GetParent()
         if bar and not bar:IsForbidden() then
-            if bar.Left == half then side = BarHalves.LEFT elseif bar.Right == half then side = BarHalves.RIGHT end
+            if bar.Left == half then
+                side = BarHalves.LEFT
+            elseif bar.Right == half then
+                side = BarHalves.RIGHT
+            end
         end
         BarHalves.sides[button] = side
     end
@@ -35,7 +39,8 @@ function BarHalves.AllButtons()
         for _, half in ipairs({ frame.Left, frame.Right }) do
             if type(half) == "table" and half.ActionButton1 then
                 for _, child in ipairs({ half:GetChildren() }) do
-                    if BarHalves.Side(child) and child.GetPoint and child:GetNumPoints() > 0 then buttons[#buttons + 1] = child end
+                    local placed = BarHalves.Side(child) and child.GetPoint and child:GetNumPoints() > 0
+                    if placed then buttons[#buttons + 1] = child end
                 end
             end
         end
