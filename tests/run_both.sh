@@ -2,6 +2,7 @@
 # Runs every test on LuaJIT and on elune (the game's Lua 5.1).
 # From anywhere: tests/run_both.sh
 cd "$(dirname "$0")/.." || exit 1
+# The WoW folder is the closest parent folder that holds External/.
 WOW_FOLDER="$(while [ ! -d External ] && [ "$PWD" != / ]; do cd ..; done; pwd)"
 ELUNE="${ELUNE:-$WOW_FOLDER/External/elune/build/linux/bin/Release/lua5.1}"
 echo "== luajit =="
