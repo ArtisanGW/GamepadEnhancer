@@ -23,7 +23,7 @@ end
 function SettingsPage.Register()
     if not (Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterAddOnSetting) then return end
     local settings = Enhancer.SavedSettings.Get()
-    local category = Settings.RegisterVerticalLayoutCategory("Gamepad Enhancer")
+    local category = Enhancer.SettingsGroup.Register("Gamepad", "Gamepad Enhancer")
     SettingsPage.category = category
 
     local variableName = "GamepadEnhancer_hideOutOfCombat"
@@ -81,7 +81,6 @@ function SettingsPage.Register()
         "How long the bars take to show or hide when you pull or let go of a trigger or bumper.\n\n"
         .. "0 s changes them at once.")
 
-    Settings.RegisterAddOnCategory(category)
 end
 
 function SettingsPage.Open()
