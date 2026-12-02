@@ -2,7 +2,8 @@
 # Runs every test on LuaJIT and on elune (the game's Lua 5.1).
 # From anywhere: tests/run_both.sh
 cd "$(dirname "$0")/.." || exit 1
-ELUNE="${ELUNE:-/var/home/artisan/Documents/Coding/WoW/elune/build/linux/bin/Release/lua5.1}"
+WOW_FOLDER="$(while [ ! -d External ] && [ "$PWD" != / ]; do cd ..; done; pwd)"
+ELUNE="${ELUNE:-$WOW_FOLDER/External/elune/build/linux/bin/Release/lua5.1}"
 echo "== luajit =="
 luajit tests/run.lua || exit 1
 echo "== elune =="
