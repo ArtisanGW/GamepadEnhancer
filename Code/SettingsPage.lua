@@ -26,61 +26,51 @@ function SettingsPage.Register()
     local category = Enhancer.SettingsGroup.Register("Gamepad", "Gamepad Enhancer")
     SettingsPage.category = category
 
-    local variableName = "GamepadEnhancer_hideOutOfCombat"
-    local setting = Settings.RegisterAddOnSetting(category, variableName, "hideOutOfCombat", settings,
-        Settings.VarType.Boolean, "Hide bars out of combat", Enhancer.SavedSettings.DEFAULTS.hideOutOfCombat)
-    Settings.SetOnValueChangedCallback(variableName, function() Enhancer.OutOfCombatFade.Apply() end)
-    Settings.CreateCheckbox(category, setting,
+    -- onChange (optional): what to run when it changes. The fade times have
+    -- none: they're read at the next fade.
+    local function registerSetting(key, valueType, label, onChange)
+        local variableName = "GamepadEnhancer_" .. key
+        local setting = Settings.RegisterAddOnSetting(category, variableName, key, settings,
+            valueType, label, Enhancer.SavedSettings.DEFAULTS[key])
+        if onChange then Settings.SetOnValueChangedCallback(variableName, onChange) end
+        return setting
+    end
+    local function addCheckbox(key, label, tooltip, onChange)
+        Settings.CreateCheckbox(category, registerSetting(key, Settings.VarType.Boolean, label, onChange), tooltip)
+    end
+    local function addSlider(key, label, options, tooltip, onChange)
+        Settings.CreateSlider(category, registerSetting(key, Settings.VarType.Number, label, onChange), options, tooltip)
+    end
+    local function applyOutOfCombatFade() Enhancer.OutOfCombatFade.Apply() end
+    local function applyShoulderFade() Enhancer.ShoulderFade.Apply() end
+
+    addCheckbox("hideOutOfCombat", "Hide bars out of combat",
         "Hides the controller's action bars when you're not fighting.\n\n"
         .. "The two shoulder icons stay. The bars show faded while you have a target, "
-        .. "and come back fully when a fight starts.")
-
-    local fadeName = "GamepadEnhancer_fadeSeconds"
-    local fadeSetting = Settings.RegisterAddOnSetting(category, fadeName, "fadeSeconds", settings,
-        Settings.VarType.Number, "Fade time", Enhancer.SavedSettings.DEFAULTS.fadeSeconds)
-    Settings.CreateSlider(category, fadeSetting, sliderOptions(0, 10, 0.1, secondsLabel),
+        .. "and come back fully when a fight starts.",
+        applyOutOfCombatFade)
+    addSlider("fadeSeconds", "Fade time", sliderOptions(0, 10, 0.1, secondsLabel),
         "How long the bars and shoulder icons take to fade in or out.\n\n"
         .. "0 s changes them at once.")
-
-    local opacityName = "GamepadEnhancer_fadedOpacity"
-    local opacitySetting = Settings.RegisterAddOnSetting(category, opacityName, "fadedOpacity", settings,
-        Settings.VarType.Number, "With a target", Enhancer.SavedSettings.DEFAULTS.fadedOpacity)
-    Settings.SetOnValueChangedCallback(opacityName, function() Enhancer.OutOfCombatFade.Apply() end)
-    Settings.CreateSlider(category, opacitySetting, sliderOptions(0, 100, 1, percentLabel),
+    addSlider("fadedOpacity", "With a target", sliderOptions(0, 100, 1, percentLabel),
         "How visible the bars are out of combat while you have a target.\n\n"
-        .. "0% keeps them hidden.")
-
-    local inRangeName = "GamepadEnhancer_inRangeOpacity"
-    local inRangeSetting = Settings.RegisterAddOnSetting(category, inRangeName, "inRangeOpacity", settings,
-        Settings.VarType.Number, "In range", Enhancer.SavedSettings.DEFAULTS.inRangeOpacity)
-    Settings.SetOnValueChangedCallback(inRangeName, function() Enhancer.OutOfCombatFade.Apply() end)
-    Settings.CreateSlider(category, inRangeSetting, sliderOptions(0, 100, 1, percentLabel),
+        .. "0% keeps them hidden.",
+        applyOutOfCombatFade)
+    addSlider("inRangeOpacity", "In range", sliderOptions(0, 100, 1, percentLabel),
         "How visible the bars are out of combat while your target is in range of one of their spells.\n\n"
-        .. "Set it above \"With a target\" to see them better as you get close.")
-
-    local shoulderName = "GamepadEnhancer_shoulderOpacity"
-    local shoulderSetting = Settings.RegisterAddOnSetting(category, shoulderName, "shoulderOpacity", settings,
-        Settings.VarType.Number, "Shoulder icons", Enhancer.SavedSettings.DEFAULTS.shoulderOpacity)
-    Settings.SetOnValueChangedCallback(shoulderName, function() Enhancer.ShoulderFade.Apply() end)
-    Settings.CreateSlider(category, shoulderSetting, sliderOptions(0, 100, 1, percentLabel),
+        .. "Set it above \"With a target\" to see them better as you get close.",
+        applyOutOfCombatFade)
+    addSlider("shoulderOpacity", "Shoulder icons", sliderOptions(0, 100, 1, percentLabel),
         "How visible the two shoulder icons are out of combat.\n\n"
-        .. "100% is the game's look. In a fight they show fully.")
-
-    local triggersName = "GamepadEnhancer_showOnTriggers"
-    local triggersSetting = Settings.RegisterAddOnSetting(category, triggersName, "showOnTriggers", settings,
-        Settings.VarType.Boolean, "Show on triggers", Enhancer.SavedSettings.DEFAULTS.showOnTriggers)
-    Settings.SetOnValueChangedCallback(triggersName, function() Enhancer.OutOfCombatFade.Apply() end)
-    Settings.CreateCheckbox(category, triggersSetting,
+        .. "100% is the game's look. In a fight they show fully.",
+        applyShoulderFade)
+    addCheckbox("showOnTriggers", "Show on triggers",
         "Shows the bars out of combat while you hold a trigger or bumper, even with no target.\n\n"
-        .. "They show at the \"With a target\" opacity.")
-
-    local triggerFadeName = "GamepadEnhancer_triggerFadeSeconds"
-    local triggerFadeSetting = Settings.RegisterAddOnSetting(category, triggerFadeName, "triggerFadeSeconds", settings,
-        Settings.VarType.Number, "Trigger fade", Enhancer.SavedSettings.DEFAULTS.triggerFadeSeconds)
-    Settings.CreateSlider(category, triggerFadeSetting, sliderOptions(0, 2, 0.1, secondsLabel),
+        .. "They show at the \"With a target\" opacity.",
+        applyOutOfCombatFade)
+    addSlider("triggerFadeSeconds", "Trigger fade", sliderOptions(0, 2, 0.1, secondsLabel),
         "How long the bars take to show or hide when you pull or let go of a trigger or bumper.\n\n"
         .. "0 s changes them at once.")
-
 end
 
 function SettingsPage.Open()
