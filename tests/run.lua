@@ -358,7 +358,10 @@ local function bootWithDebug()
     _G.CreateFrame = function(_, name)
         local frame = fullFrame(newFrame(nil))
         game.frames[#game.frames + 1] = frame
-        if name then game.namedFrames[name] = (game.namedFrames[name] or 0) + 1 end
+        if name then
+            game.namedFrames[name] = (game.namedFrames[name] or 0) + 1
+            _G[name] = frame
+        end
         return frame
     end
     fullFrame(game.root); fullFrame(game.pageUnit); fullFrame(game.bar)
@@ -415,6 +418,28 @@ test("/gpen debug timing out in a fight: its secure Reload box is made once the 
     endDebugBoot()
     expectEqual(game.namedFrames.GamepadEnhancerDebugReload, 1, "made once it's over")
     expectEqual(game.namedFrames.GamepadEnhancerDebugBox, 1)
+end)
+
+test("/gpen debug: Later in a fight closes the box once the fight ends (the game blocks hiding it before)", function()
+    local addon = bootWithDebug()
+    recordTriggersToTheEnd(addon)
+    local box = _G.GamepadEnhancerDebugBox
+    expectEqual(box:IsShown(), true, "the box shows")
+    local blocked = 0
+    local gameHide = box.Hide
+    function box:Hide()
+        if game.combat then blocked = blocked + 1 return end   -- protected: blocked in a fight
+        gameHide(self)
+    end
+    game.combat = true
+    box.later.scripts.OnClick(box.later)
+    expectEqual(blocked, 0, "no Hide tried in the fight")
+    expectEqual(box:IsShown(), true, "still open in the fight")
+    game.combat = false
+    fireToAll("PLAYER_REGEN_ENABLED")
+    endDebugBoot()
+    expectEqual(box:IsShown(), false, "closed once it's over")
+    _G.GamepadEnhancerDebugBox, _G.GamepadEnhancerDebugReload = nil, nil
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))

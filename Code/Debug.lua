@@ -29,8 +29,23 @@ local function record(name, passed, detail)
     print(string.format("|cff%s%s|r %s: %s", passed and "33ff33" or "ff3333", passed and "PASS" or "FAIL", name, tostring(detail)))
 end
 
--- The Reload box: made once, out of combat, and reused by every run.
+-- The Reload box: made once, out of combat, and reused by every run. Holding a
+-- secure button, it's protected: it can't be made, shown or hidden in a fight.
 local reloadBox
+local textAfterCombat         -- a box asked for in a fight: its text
+local hideAfterCombat         -- Later pressed in a fight: the box hides when it ends
+local combatEndWaiter = CreateFrame("Frame")
+
+-- Later: closes the box, or once the fight is over.
+local function closeReloadBox()
+    if InCombatLockdown() then
+        hideAfterCombat = true
+        combatEndWaiter:RegisterEvent("PLAYER_REGEN_ENABLED")
+        return
+    end
+    reloadBox:Hide()
+end
+
 local function buildReloadBox()
     reloadBox = CreateFrame("Frame", "GamepadEnhancerDebugBox", UIParent)
     reloadBox:SetFrameStrata("DIALOG")
@@ -52,25 +67,25 @@ local function buildReloadBox()
     later:SetSize(150, 24)
     later:SetPoint("BOTTOMLEFT", reloadBox, "BOTTOM", 6, 18)
     later:SetText(LATER or "Later")
-    later:SetScript("OnClick", function() reloadBox:Hide() end)
+    later:SetScript("OnClick", closeReloadBox)
+    reloadBox.later = later
 end
 
--- A box holding a secure button can't be made or set up in a fight: a run
--- ending in one (a timeout) shows it once the fight is over.
-local textAfterCombat
-local combatEndWaiter = CreateFrame("Frame")
+-- A run ending in a fight (a timeout) shows the box once the fight is over.
 local function showReloadBox(text)
     if InCombatLockdown() then
         textAfterCombat = text
         combatEndWaiter:RegisterEvent("PLAYER_REGEN_ENABLED")
         return
     end
+    hideAfterCombat = false
     if not reloadBox then buildReloadBox() end
     reloadBox.message:SetText(text)
     reloadBox:Show()
 end
 combatEndWaiter:SetScript("OnEvent", function()
     combatEndWaiter:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    if hideAfterCombat then closeReloadBox() end   -- the close first: a box asked for after it opens
     local text = textAfterCombat
     textAfterCombat = nil
     if text then showReloadBox(text) end
