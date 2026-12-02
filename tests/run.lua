@@ -332,37 +332,89 @@ test("the settings page: each setting, its control, saved under its key; changes
     _G.Settings, _G.CreateSettingsButtonInitializer, _G.ArtisanSettingsGroups = nil, nil, nil
 end)
 
-test("/gpen debug lt: once its recording ends, another can start (development builds)", function()
+-- Debug.lua (development builds) on the fake game, with what its runs and its
+-- Reload box use beyond the fake frames. game.namedFrames: name -> how many made.
+local function bootWithDebug()
     local addon = boot(nil)
     fire("ADDON_LOADED", "GamepadEnhancer"); fire("PLAYER_ENTERING_WORLD")
-    local time, printed = 0, {}
-    _G.GetTime = function() return time end
-    _G.print = function(text) printed[#printed + 1] = text end
-    -- What the recording and its Reload box use beyond the fake frames.
+    game.time, game.printed, game.namedFrames = 0, {}, {}
+    _G.GetTime = function() return game.time end
+    _G.date = os.date
+    _G.print = function(text) game.printed[#game.printed + 1] = text end
     local function noOp() end
     local function fullFrame(frame)
         for _, method in ipairs({ "SetPoint", "SetText", "SetFrameStrata", "SetSize", "EnableMouse", "SetAllPoints",
-            "SetWidth", "SetAttribute", "RegisterForClicks", "UnregisterAllEvents" }) do frame[method] = frame[method] or noOp end
+            "SetWidth", "SetAttribute", "RegisterForClicks" }) do frame[method] = frame[method] or noOp end
+        function frame:UnregisterAllEvents() self.events = {} end
+        function frame:UnregisterEvent(event) self.events[event] = nil end
         function frame:CreateFontString() return fullFrame({}) end
         function frame:GetEffectiveAlpha() return self.alpha or 1 end
         function frame:GetName() return nil end
         function frame:GetObjectType() return "Frame" end
-        function frame:IsShown() return true end
+        function frame:IsShown() return self.shown ~= false end
         return frame
     end
     _G.UIParent = fullFrame(newFrame(nil))
-    _G.CreateFrame = function() local frame = fullFrame(newFrame(nil)); game.frames[#game.frames + 1] = frame; return frame end
+    _G.CreateFrame = function(_, name)
+        local frame = fullFrame(newFrame(nil))
+        game.frames[#game.frames + 1] = frame
+        if name then game.namedFrames[name] = (game.namedFrames[name] or 0) + 1 end
+        return frame
+    end
     fullFrame(game.root); fullFrame(game.pageUnit); fullFrame(game.bar)
     assert(loadfile("Code/Debug.lua"))("GamepadEnhancer", addon)
+    return addon
+end
+local function endDebugBoot() _G.print, _G.UIParent, _G.GetTime, _G.date = print, nil, nil, nil end
+-- An event to every fake frame that listens (Debug.lua's own frames too).
+local function fireToAll(event)
+    for _, frame in ipairs(game.frames) do
+        if frame.events[event] and frame.scripts.OnEvent then frame.scripts.OnEvent(frame, event) end
+    end
+end
+-- /gpen debug lt, run to its 60 s end.
+local function recordTriggersToTheEnd(addon)
     local framesBefore = #game.frames
     addon.Debug.Command("lt")
     local recorder = game.frames[framesBefore + 1]
-    time = 61
+    game.time = game.time + 61
     recorder.scripts.OnUpdate(recorder, 1)
     expectEqual(recorder.scripts.OnUpdate, nil, "the recording ended")
+end
+
+test("/gpen debug lt: once its recording ends, another can start (development builds)", function()
+    local addon = bootWithDebug()
+    recordTriggersToTheEnd(addon)
     addon.Debug.Command("lt")
-    _G.print, _G.UIParent, _G.GetTime = print, nil, nil
-    expectEqual(#printed, 0, "no \"already running\": " .. tostring(printed[1]))
+    endDebugBoot()
+    expectEqual(#game.printed, 0, "no \"already running\": " .. tostring(game.printed[1]))
+end)
+
+test("/gpen debug: its Reload box made once and reused by the next run", function()
+    local addon = bootWithDebug()
+    recordTriggersToTheEnd(addon)
+    recordTriggersToTheEnd(addon)
+    endDebugBoot()
+    expectEqual(game.namedFrames.GamepadEnhancerDebugBox, 1, "one box")
+    expectEqual(game.namedFrames.GamepadEnhancerDebugReload, 1, "one secure Reload button")
+end)
+
+test("/gpen debug timing out in a fight: its secure Reload box is made once the fight ends", function()
+    local addon = bootWithDebug()
+    local framesBefore = #game.frames
+    addon.Debug.Command("")
+    local checker = game.frames[framesBefore + 1]
+    expectEqual(type(checker.scripts.OnUpdate), "function", "the check runs")
+    game.combat = true; fire("PLAYER_REGEN_DISABLED")
+    game.time = game.time + addon.Debug.TIMEOUT + 1
+    checker.scripts.OnUpdate(checker, 1)
+    expectEqual(checker.scripts.OnUpdate, nil, "timed out")
+    expectEqual(game.namedFrames.GamepadEnhancerDebugReload, nil, "no secure button made in the fight")
+    game.combat = false
+    fireToAll("PLAYER_REGEN_ENABLED")
+    endDebugBoot()
+    expectEqual(game.namedFrames.GamepadEnhancerDebugReload, 1, "made once it's over")
+    expectEqual(game.namedFrames.GamepadEnhancerDebugBox, 1)
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))

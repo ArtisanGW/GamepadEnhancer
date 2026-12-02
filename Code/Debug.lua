@@ -29,20 +29,52 @@ local function record(name, passed, detail)
     print(string.format("|cff%s%s|r %s: %s", passed and "33ff33" or "ff3333", passed and "PASS" or "FAIL", name, tostring(detail)))
 end
 
-local function showReloadBox(text)
-    local box = CreateFrame("Frame", "GamepadEnhancerDebugBox", UIParent)
-    box:SetFrameStrata("DIALOG"); box:SetSize(420, 150); box:SetPoint("TOP", 0, -135); box:EnableMouse(true)
-    CreateFrame("Frame", nil, box, "DialogBorderTemplate"):SetAllPoints()
-    local message = box:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    message:SetPoint("TOP", 0, -22); message:SetWidth(370); message:SetText(text)
-    local reload = CreateFrame("Button", "GamepadEnhancerDebugReload", box, "SecureActionButtonTemplate,UIPanelButtonTemplate")
-    reload:SetSize(150, 24); reload:SetPoint("BOTTOMRIGHT", box, "BOTTOM", -6, 18); reload:SetText(RELOADUI or "Reload")
-    reload:SetAttribute("type", "macro"); reload:SetAttribute("macrotext", "/reload")
+-- The Reload box: made once, out of combat, and reused by every run.
+local reloadBox
+local function buildReloadBox()
+    reloadBox = CreateFrame("Frame", "GamepadEnhancerDebugBox", UIParent)
+    reloadBox:SetFrameStrata("DIALOG")
+    reloadBox:SetSize(420, 150)
+    reloadBox:SetPoint("TOP", 0, -135)
+    reloadBox:EnableMouse(true)
+    CreateFrame("Frame", nil, reloadBox, "DialogBorderTemplate"):SetAllPoints()
+    reloadBox.message = reloadBox:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    reloadBox.message:SetPoint("TOP", 0, -22)
+    reloadBox.message:SetWidth(370)
+    local reload = CreateFrame("Button", "GamepadEnhancerDebugReload", reloadBox, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+    reload:SetSize(150, 24)
+    reload:SetPoint("BOTTOMRIGHT", reloadBox, "BOTTOM", -6, 18)
+    reload:SetText(RELOADUI or "Reload")
+    reload:SetAttribute("type", "macro")
+    reload:SetAttribute("macrotext", "/reload")
     reload:RegisterForClicks("AnyUp", "AnyDown")
-    local later = CreateFrame("Button", nil, box, "UIPanelButtonTemplate")
-    later:SetSize(150, 24); later:SetPoint("BOTTOMLEFT", box, "BOTTOM", 6, 18); later:SetText(LATER or "Later")
-    later:SetScript("OnClick", function() box:Hide() end)
+    local later = CreateFrame("Button", nil, reloadBox, "UIPanelButtonTemplate")
+    later:SetSize(150, 24)
+    later:SetPoint("BOTTOMLEFT", reloadBox, "BOTTOM", 6, 18)
+    later:SetText(LATER or "Later")
+    later:SetScript("OnClick", function() reloadBox:Hide() end)
 end
+
+-- A box holding a secure button can't be made or set up in a fight: a run
+-- ending in one (a timeout) shows it once the fight is over.
+local textAfterCombat
+local combatEndWaiter = CreateFrame("Frame")
+local function showReloadBox(text)
+    if InCombatLockdown() then
+        textAfterCombat = text
+        combatEndWaiter:RegisterEvent("PLAYER_REGEN_ENABLED")
+        return
+    end
+    if not reloadBox then buildReloadBox() end
+    reloadBox.message:SetText(text)
+    reloadBox:Show()
+end
+combatEndWaiter:SetScript("OnEvent", function()
+    combatEndWaiter:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    local text = textAfterCombat
+    textAfterCombat = nil
+    if text then showReloadBox(text) end
+end)
 
 -- The shoulder icons: at the opacity this state needs (nil = shown as the game had them).
 local function shouldersRight(wantedAlpha)
