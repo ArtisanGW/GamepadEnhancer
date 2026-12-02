@@ -283,5 +283,54 @@ test("a change asked for in combat runs when combat ends; errors go to the handl
     expectEqual(ran, 1); expectEqual(#game.errors, 1)
 end)
 
+test("the settings page: each setting, its control, saved under its key; changes apply the fades", function()
+    local addon = boot({ hideOutOfCombat = true })
+    local registered, callbacks = {}, {}
+    local category = { GetID = function() return 7 end }
+    _G.ArtisanSettingsGroups = nil
+    _G.CreateSettingsButtonInitializer = function() return {} end
+    _G.Settings = {
+        VarType = { Boolean = "boolean", Number = "number" },
+        RegisterVerticalLayoutCategory = function() return category end,
+        RegisterVerticalLayoutSubcategory = function() return category, {} end,
+        RegisterInitializer = function() end,
+        RegisterAddOnCategory = function() end,
+        CreateSliderOptions = function() return {} end,
+        RegisterAddOnSetting = function(_, variableName, key, table, valueType, label, default)
+            local setting = { variableName = variableName, key = key, table = table, valueType = valueType, label = label, default = default }
+            registered[#registered + 1] = setting
+            return setting
+        end,
+        SetOnValueChangedCallback = function(variableName, callback) callbacks[variableName] = callback end,
+        CreateCheckbox = function(_, setting) setting.control = "checkbox" end,
+        CreateSlider = function(_, setting) setting.control = "slider" end,
+    }
+    fire("ADDON_LOADED", "GamepadEnhancer")
+    local lines = {}
+    for _, setting in ipairs(registered) do
+        lines[#lines + 1] = table.concat({ setting.variableName, setting.key, setting.valueType, setting.label,
+            tostring(setting.default), setting.control, tostring(callbacks[setting.variableName] ~= nil) }, " | ")
+        expectEqual(setting.table, GamepadEnhancerDB, setting.key .. " saved in GamepadEnhancerDB")
+    end
+    expectEqual(table.concat(lines, "\n"), table.concat({
+        "GamepadEnhancer_hideOutOfCombat | hideOutOfCombat | boolean | Hide bars out of combat | true | checkbox | true",
+        "GamepadEnhancer_fadeSeconds | fadeSeconds | number | Fade time | 2 | slider | false",
+        "GamepadEnhancer_fadedOpacity | fadedOpacity | number | With a target | 40 | slider | true",
+        "GamepadEnhancer_inRangeOpacity | inRangeOpacity | number | In range | 70 | slider | true",
+        "GamepadEnhancer_shoulderOpacity | shoulderOpacity | number | Shoulder icons | 60 | slider | true",
+        "GamepadEnhancer_showOnTriggers | showOnTriggers | boolean | Show on triggers | true | checkbox | true",
+        "GamepadEnhancer_triggerFadeSeconds | triggerFadeSeconds | number | Trigger fade | 0.1 | slider | false",
+    }, "\n"))
+    GamepadEnhancerDB.fadedOpacity = 70
+    game.target = true
+    callbacks.GamepadEnhancer_fadedOpacity()
+    expectEqual(game.bar.alpha, 0.7, "the bars at the new opacity")
+    GamepadEnhancerDB.shoulderOpacity = 30
+    callbacks.GamepadEnhancer_shoulderOpacity()
+    expectEqual(game.pageUnit.LeftShoulderBackground.alpha, 0.3, "the shoulder icons at the new opacity")
+    expectEqual(addon.SettingsPage.category, category)
+    _G.Settings, _G.CreateSettingsButtonInitializer, _G.ArtisanSettingsGroups = nil, nil, nil
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end
